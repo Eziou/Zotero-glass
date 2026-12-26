@@ -19,7 +19,7 @@
 [![License](https://img.shields.io/github/license/Eziou/Zotero-glass?style=for-the-badge&color=f2c94c)](LICENSE)
 
 [![macOS](https://img.shields.io/badge/macOS-native_glass-111111?style=flat-square&logo=apple)](https://www.apple.com/macos/)
-[![Zotero](https://img.shields.io/badge/Zotero-9.x%20%2F%2010.x-CC2936?style=flat-square)](https://www.zotero.org/)
+[![Zotero](https://img.shields.io/badge/Zotero-9.x%20%2F%2010.x%20%2F%2011.x-CC2936?style=flat-square)](https://www.zotero.org/)
 [![Theme](https://img.shields.io/badge/Theme-Dark_only-222222?style=flat-square)](#重要说明)
 [![Stars](https://img.shields.io/github/stars/Eziou/Zotero-glass?style=flat-square&color=ffb000)](https://github.com/Eziou/Zotero-glass/stargazers)
 ![Views](https://komarev.com/ghpvc/?username=Avi7ii&repo=Zotero-glass&label=Views&color=7c5cff&style=flat-square)
@@ -44,7 +44,7 @@
 
 ## 重要说明
 
-此仓库基于 [Avi7ii/Zotero-glass](https://github.com/Avi7ii/Zotero-glass)，提供 Zotero 10.0.x 兼容版本。原作者署名和插件 ID 保留；主页与自动更新地址使用 Eziou 的仓库。
+此仓库基于 [Avi7ii/Zotero-glass](https://github.com/Avi7ii/Zotero-glass)，提供 Zotero 10.0.x / 11.0.x 兼容版本。原作者署名和插件 ID 保留；主页与自动更新地址使用 Eziou 的仓库。
 
 
 > **仅适用于 macOS，且当前只适配 Zotero 暗色主题。**
@@ -129,7 +129,7 @@ flowchart LR
 | 项目 | 要求 |
 | :--- | :--- |
 | 操作系统 | macOS |
-| Zotero | 9.x / 10.0.x |
+| Zotero | 9.x / 10.0.x / 11.0.x |
 | 主题 | 仅暗色主题；插件启用后自动切换 |
 | 处理器 | Apple Silicon 或 Intel Mac |
 | 额外进程 | 无 |

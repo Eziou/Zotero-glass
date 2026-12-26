@@ -94,7 +94,7 @@ class NativeGlassPluginTests(unittest.TestCase):
             "https://raw.githubusercontent.com/Eziou/Zotero-glass/main/updates.json",
         )
         self.assertEqual(manifest["applications"]["zotero"]["strict_min_version"], "9.0")
-        self.assertEqual(manifest["applications"]["zotero"]["strict_max_version"], "10.0.*")
+        self.assertEqual(manifest["applications"]["zotero"]["strict_max_version"], "11.0.*")
 
     def test_update_manifest_matches_release_metadata(self):
         manifest = json.loads((PLUGIN / "manifest.json").read_text())
@@ -654,9 +654,10 @@ class NativeGlassPluginTests(unittest.TestCase):
         self.assertIn('rgba(7, 9, 10, 0.18) !important;', css)
         self.assertIn('rgba(7, 9, 10, 0.02) !important;', css)
         self.assertIn('#reader-ui > .toolbar,', css)
-        self.assertIn('#reader > .toolbar {', css)
+        self.assertIn('#reader-ui > div > .toolbar,', css)
+        self.assertIn('#reader > .toolbar,', css)
         self.assertIn('--zotero-glass-reader-toolbar-bg', source)
-        self.assertIn('const toolbarAlpha = this.clamp(alpha + 0.10, 0.14, 0.32)', source)
+        self.assertIn('const toolbarAlpha = this.toolbarOverlayAlphaForTransparency(readerConfig.toolbarTransparency)', source)
         self.assertIn('--tab-border: 0.5px solid rgba(255, 255, 255, 0.18)', css)
         self.assertIn('#tab-bar-container .tab:not(:last-child)::after', css)
         self.assertIn('inset-block: 0', css)
@@ -788,6 +789,103 @@ class NativeGlassPluginTests(unittest.TestCase):
         self.assertIn("sidebarBackgroundTransparency", prefs)
         self.assertIn("sidebarBlurStrength", prefs)
         self.assertIn("sidebarBackgroundColor", prefs)
+
+    def test_zotero_11_bootstrap_uses_safe_subscript_options_and_library_view_hooks(self):
+        bootstrap = (PLUGIN / "bootstrap.js").read_text()
+
+        for token in [
+            "loadSubScriptWithOptions",
+            "allowUnsafeURL: true",
+            "onLibraryViewLoad",
+            "onLibraryViewUnload",
+        ]:
+            with self.subTest(token=token):
+                self.assertIn(token, bootstrap)
+
+    def test_zotero_11_multi_window_and_multi_tab_compatibility(self):
+        source = (PLUGIN / "chrome/content/zoteroGlass.js").read_text()
+        css = (PLUGIN / "chrome/content/glass.css").read_text()
+
+        for token in [
+            "isMainWindowDocument",
+            "zotero-pane-stack",
+            "tabs-deck",
+            "zotero-title-bar",
+            "onLibraryViewLoad",
+            "onLibraryViewUnload",
+            "getLibraryViews",
+            "readerGlassGeometryForWindow",
+            "applyTintGeometryToNSWindow",
+            'this.nsString(" - Zotero")',
+            ".zotero-items-tree .cell.zoterostyle-status",
+        ]:
+            with self.subTest(token=token):
+                self.assertIn(token, source)
+
+        for selector in [
+            "library-view",
+            "tab-content",
+            "#tabs-deck",
+            ".zotero-collections-pane",
+            ".zotero-items-pane",
+            ".zotero-item-pane",
+            ".zotero-items-tree .virtualized-table-header",
+            ".zotero-items-toolbar",
+            '[id^="zotero-tags-splitter-"]',
+            '[id^="zotero-collections-splitter-"]',
+            ".zotero-glass-toolbarbutton",
+        ]:
+            with self.subTest(selector=selector):
+                self.assertIn(selector, css)
+
+    def test_reader_transparency_and_toolbar_contrast_are_configurable(self):
+        source = (PLUGIN / "chrome/content/zoteroGlass.js").read_text()
+        css = (PLUGIN / "chrome/content/glass.css").read_text()
+        prefs = (PLUGIN / "chrome/content/preferences.xhtml").read_text()
+
+        for token in [
+            "NSAppearanceNameDarkAqua",
+            "applyDarkAppearance",
+            "ZoteroGlassReaderTintView",
+            "ensureReaderTintRegion",
+            "hideReaderTintRegions",
+            "readerAppearanceConfig",
+            "sanitizeReaderConfig",
+            "unifyTitleBar: false",
+            "titleBarTransparency: 0.58",
+            "toolbarTransparency: 0.88",
+            "backgroundTransparency: 0.52",
+            "toolbarOverlayAlphaForTransparency",
+            "--zotero-glass-reader-titlebar-bg",
+            "updateReaderTitleBarEnabled",
+            ':root[zotero-glass-reader-active="true"] #zotero-title-bar',
+            "#reader-ui > div > .toolbar",
+        ]:
+            with self.subTest(token=token):
+                self.assertIn(token, source)
+
+        for token in [
+            "#reader-ui > div > .toolbar",
+            "#reader-ui > div > .toolbar .toolbar-button",
+            "--fill-secondary: rgba(255, 255, 255, 0.88) !important",
+            '#tab-bar-container::before,',
+            ':root[zotero-glass-reader-active="true"] #zotero-title-bar',
+            "--zotero-glass-reader-titlebar-bg",
+            "border-bottom: 0 !important;",
+        ]:
+            with self.subTest(token=token):
+                self.assertIn(token, css)
+
+        for token in [
+            'id="readerBackgroundTransparency"',
+            'id="readerUnifyTitleBar"',
+            'id="readerTitleBarTransparency"',
+            'id="readerToolbarTransparency"',
+            'id="readerBackgroundColor"',
+            'min="0.05" max="0.95"',
+        ]:
+            with self.subTest(token=token):
+                self.assertIn(token, prefs)
 
 
 if __name__ == "__main__":

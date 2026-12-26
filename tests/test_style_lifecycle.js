@@ -301,4 +301,315 @@ function fakeStyle(backgroundColor = "") {
   assert.equal(chip.style.values.opacity, "1");
 }
 
+// Zotero 11: main window without #zotero-pane at onMainWindowLoad, multi-tab library views,
+// secondary .zotero-items-tree cells, and per-window reader glass geometry.
+{
+  const context = vm.createContext({});
+  vm.runInContext(source, context, { filename: "zoteroGlass.js" });
+  const glass = context.ZoteroGlass;
+  const bridge = context.NativeGlassBridge;
+  const decorations = [];
+
+  function makeElement(tag) {
+    const attrs = new Map();
+    return {
+      tagName: tag,
+      id: "",
+      parentNode: null,
+      children: [],
+      removed: false,
+      setAttribute(name, value) {
+        attrs.set(name, String(value));
+      },
+      getAttribute(name) {
+        return attrs.has(name) ? attrs.get(name) : null;
+      },
+      removeAttribute(name) {
+        attrs.delete(name);
+      },
+      addEventListener() {},
+      remove() {
+        this.removed = true;
+        if (this.parentNode) {
+          this.parentNode.children = this.parentNode.children.filter(c => c !== this);
+        }
+      },
+      insertBefore(node, ref) {
+        node.parentNode = this;
+        const idx = this.children.indexOf(ref);
+        if (idx === -1) this.children.push(node);
+        else this.children.splice(idx, 0, node);
+      },
+      appendChild(node) {
+        node.parentNode = this;
+        this.children.push(node);
+      },
+    };
+  }
+
+  function makeLibraryView(tabID, primary) {
+    const toolbar = makeElement("hbox");
+    toolbar.id = primary ? "zotero-items-toolbar" : `zotero-items-toolbar-${tabID}`;
+    const search = makeElement("quick-search-textbox");
+    search.id = primary ? "zotero-tb-search" : `zotero-tb-search-${tabID}`;
+    toolbar.appendChild(search);
+    const itemsTree = { id: primary ? "zotero-items-tree" : `zotero-items-tree-${tabID}` };
+    const statusCell = { id: `status-${tabID}` };
+    const textCell = { id: `text-${tabID}` };
+    let invalidations = 0;
+
+    return {
+      tabID,
+      toolbar,
+      search,
+      itemsView: {
+        tree: {
+          invalidate() {
+            invalidations += 1;
+          },
+        },
+      },
+      invalidations: () => invalidations,
+      getElement(baseID) {
+        if (baseID === "zotero-items-toolbar") return toolbar;
+        if (baseID === "zotero-tb-search") return search;
+        if (baseID === "zotero-items-tree") return itemsTree;
+        return null;
+      },
+      querySelector(selector) {
+        if (selector === ".zotero-items-tree") return itemsTree;
+        if (selector.includes("zotero-glass-toolbarbutton")) {
+          return toolbar.children.find(c =>
+            c.id === "zotero-glass-toolbarbutton" ||
+            String(c.getAttribute("class") || "").includes("zotero-glass-toolbarbutton")
+          ) || null;
+        }
+        return null;
+      },
+      querySelectorAll(selector) {
+        if (selector === ".zotero-items-tree .cell.zoterostyle-status") return [statusCell];
+        if (selector === ".zotero-items-tree .cell.zoterostyle-textTags") return [textCell];
+        if (selector.includes("zotero-glass-toolbarbutton")) {
+          return toolbar.children.filter(c =>
+            c.id === "zotero-glass-toolbarbutton" ||
+            String(c.getAttribute("class") || "").includes("zotero-glass-toolbarbutton")
+          );
+        }
+        return [];
+      },
+    };
+  }
+
+  const itemTreeProto = {
+    _renderCell(_index, _data, column) {
+      return { dataKey: column.dataKey };
+    },
+  };
+  const docEl = makeElement("window");
+  const views = [];
+  const doc = {
+    title: "My Library - Zotero",
+    documentElement: docEl,
+    getElementById(id) {
+      // Zotero 11 before tabs restore: NO #zotero-pane and NO #zotero-items-tree,
+      // only #zotero-pane-stack / #tabs-deck / #zotero-title-bar.
+      if (id === "zotero-pane-stack" || id === "tabs-deck" || id === "zotero-title-bar") {
+        return {};
+      }
+      if (id === "zotero-glass-toolbarbutton") {
+        for (const v of views) {
+          const hit = v.toolbar.children.find(c => c.id === id);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    },
+    querySelector(selector) {
+      if (selector === ".zotero-items-tree" && views.length) return {};
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector === "browser, iframe, frame") return [];
+      const matches = [];
+      for (const v of views) {
+        matches.push(...v.querySelectorAll(selector));
+      }
+      return matches;
+    },
+    createXULElement: makeElement,
+    createProcessingInstruction() {
+      return makeElement("pi");
+    },
+    insertBefore() {},
+  };
+  const win = {
+    document: doc,
+    require(id) {
+      assert.equal(id, "zotero/itemTree");
+      return { prototype: itemTreeProto };
+    },
+    ZoteroPane: {
+      get libraryViews() {
+        return views;
+      },
+      itemsView: null,
+    },
+  };
+
+  // Second main window displaying a PDF reader tab simultaneously.
+  const readerDocEl = makeElement("window");
+  const readerEl = {
+    ownerDocument: null,
+    getBoundingClientRect: () => ({ x: 0, y: 38, width: 1200, height: 762 }),
+  };
+  const readerDoc = {
+    location: { href: "resource://zotero/reader/reader.html" },
+    documentElement: readerEl,
+    getElementById: id => (id === "reader-ui" ? readerEl : null),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    defaultView: null,
+  };
+  const readerWin2 = {
+    innerWidth: 1200,
+    innerHeight: 800,
+    document: null,
+  };
+  const readerFrame = {
+    hidden: false,
+    ownerDocument: null,
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
+    contentWindow: {
+      frameElement: null,
+      document: readerDoc,
+    },
+  };
+  readerFrame.contentWindow.frameElement = readerFrame;
+  readerDoc.defaultView = readerFrame.contentWindow;
+  readerEl.ownerDocument = readerDoc;
+  const win2Doc = {
+    title: "Paper A - Zotero",
+    documentElement: readerDocEl,
+    defaultView: readerWin2,
+    getElementById: id => (id === "zotero-title-bar" ? {} : null),
+    querySelector: () => null,
+    querySelectorAll: sel => (sel === "browser, iframe, frame" ? [readerFrame] : []),
+  };
+  readerFrame.ownerDocument = win2Doc;
+  readerWin2.document = win2Doc;
+
+  context.Services = {
+    wm: {
+      getEnumerator() {
+        const list = [win, readerWin2];
+        let i = 0;
+        return {
+          hasMoreElements: () => i < list.length,
+          getNext: () => list[i++],
+        };
+      },
+    },
+  };
+  glass.log = () => {};
+  glass.readConfig = () => ({ ...glass.defaults });
+  glass.applyConfig = () => ({ ok: true });
+  glass.styleTagIntegrationActive = true;
+  glass.decorateStyleTagCell = (kind, cell) => {
+    decorations.push([kind, cell.id]);
+    return 1;
+  };
+
+  // 1. onMainWindowLoad succeeds in Zotero 11 even before #zotero-pane exists
+  glass.onMainWindowLoad(win);
+  assert.equal(docEl.getAttribute("zotero-glass-active"), "true");
+  assert.equal(glass.styleRenderHooks.size, 1);
+
+  // 2. Primary and secondary library views load via onLibraryViewLoad
+  const view1 = makeLibraryView("zotero-pane", true);
+  const view2 = makeLibraryView("tab-k3Xq9TzA", false);
+  views.push(view1, view2);
+  glass.onLibraryViewLoad(win, view1);
+  glass.onLibraryViewLoad(win, view2);
+
+  assert.equal(view1.toolbar.children[0].id, "zotero-glass-toolbarbutton");
+  assert.equal(view2.toolbar.children[0].id, "zotero-glass-toolbarbutton-tab-k3Xq9TzA");
+  assert.equal(
+    view2.toolbar.children[0].getAttribute("class"),
+    "toolbarbutton-1 zotero-glass-toolbarbutton"
+  );
+  assert.deepEqual(decorations, [
+    ["status", "status-zotero-pane"],
+    ["textTags", "text-zotero-pane"],
+    ["status", "status-tab-k3Xq9TzA"],
+    ["textTags", "text-tab-k3Xq9TzA"],
+  ]);
+
+  // 3. Closing a library view removes its toolbar button without affecting other views
+  glass.onLibraryViewUnload(win, view2);
+  assert.equal(view2.toolbar.children.length, 1);
+  assert.equal(view1.toolbar.children.length, 2);
+
+  // 4. Multi-window reader geometry sets zotero-glass-reader-active ONLY on the reader window
+  const geom = glass.readerGlassGeometry();
+  assert.equal(docEl.getAttribute("zotero-glass-reader-active"), null);
+  assert.equal(readerDocEl.getAttribute("zotero-glass-reader-active"), "true");
+  assert.equal(geom.windows.length, 2);
+  assert.equal(geom.windows[0].title, "My Library - Zotero");
+  assert.equal(geom.windows[0].cutouts.length, 0);
+  assert.equal(geom.windows[1].title, "Paper A - Zotero");
+  assert.equal(geom.windows[1].cutouts.length, 1);
+  assert.equal(geom.windows[1].cutouts[0].y, 38);
+
+  // 5. NativeGlassBridge.isZoteroMainWindow recognizes Zotero 11 "<Tab> - Zotero" titles
+  bridge.sel = name => name;
+  bridge.nsString = value => String(value);
+  bridge.isNil = v => !v;
+  bridge.f = {
+    msg_id: (obj, sel) => (sel === "title" ? obj.title : null),
+    msg_bool_id: (str, sel, arg) => {
+      if (sel === "isEqualToString:") return str === arg;
+      if (sel === "hasSuffix:") return String(str).endsWith(arg);
+      return false;
+    },
+  };
+  assert.equal(bridge.isZoteroMainWindow({ title: "Zotero" }), true);
+  assert.equal(bridge.isZoteroMainWindow({ title: "My Library - Zotero" }), true);
+  assert.equal(bridge.isZoteroMainWindow({ title: "Paper A - Zotero" }), true);
+  assert.equal(bridge.isZoteroMainWindow({ title: "Zotero Settings" }), false);
+
+  // 6. Reader transparency, independent vs unified title bar & toolbar darkness
+  const sanitized = glass.sanitizeConfig({
+    backgroundTransparency: 0.15,
+    reader: {
+      backgroundTransparency: 0.25,
+      unifyTitleBar: false,
+      titleBarTransparency: 0.5,
+      toolbarTransparency: 0.1,
+      backgroundColor: "#101418",
+    },
+  });
+  assert.equal(sanitized.backgroundTransparency, 0.15);
+  assert.equal(sanitized.reader.backgroundTransparency, 0.25);
+  assert.equal(sanitized.reader.unifyTitleBar, false);
+  assert.equal(sanitized.reader.titleBarTransparency, 0.5);
+  assert.equal(sanitized.reader.toolbarTransparency, 0.1);
+  assert.equal(sanitized.reader.backgroundColor, "#101418");
+  assert.equal(Number(glass.overlayAlphaForTransparency(0.1).toFixed(2)), 0.9);
+  assert.equal(Number(glass.overlayAlphaForTransparency(0.95).toFixed(2)), 0.05);
+  assert.equal(Number(glass.toolbarOverlayAlphaForTransparency(1).toFixed(2)), 0);
+  const independentCSS = glass.readerSidebarGlassCSS(sanitized.sidebar, sanitized.reader);
+  assert.match(independentCSS, /--zotero-glass-reader-titlebar-bg: rgba\(16, 20, 24, 0\.500\)/);
+  assert.match(independentCSS, /--zotero-glass-reader-toolbar-bg: rgba\(16, 20, 24, 0\.900\)/);
+  assert.match(independentCSS, /:root\[zotero-glass-reader-active="true"\] #zotero-title-bar/);
+  assert.match(independentCSS, /#reader-ui > div > \.toolbar/);
+
+  const unifiedCSS = glass.readerSidebarGlassCSS(sanitized.sidebar, {
+    ...sanitized.reader,
+    unifyTitleBar: true,
+  });
+  assert.match(unifiedCSS, /--zotero-glass-reader-titlebar-bg: rgba\(16, 20, 24, 0\.900\)/);
+  assert.match(unifiedCSS, /--zotero-glass-reader-toolbar-bg: rgba\(16, 20, 24, 0\.900\)/);
+}
+
 console.log("Style tag render-hook lifecycle scenarios passed");

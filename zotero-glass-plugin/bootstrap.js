@@ -25,7 +25,17 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
     Cc: Components.classes,
     Ci: Components.interfaces,
   };
-  Services.scriptloader.loadSubScript(rootURI + "chrome/content/zoteroGlass.js", pluginScope);
+  if (typeof Services.scriptloader.loadSubScriptWithOptions === "function") {
+    Services.scriptloader.loadSubScriptWithOptions(
+      rootURI + "chrome/content/zoteroGlass.js",
+      {
+        target: pluginScope,
+        allowUnsafeURL: true,
+      }
+    );
+  } else {
+    Services.scriptloader.loadSubScript(rootURI + "chrome/content/zoteroGlass.js", pluginScope);
+  }
   await pluginScope.ZoteroGlass.startup(rootURI);
 }
 
@@ -35,6 +45,14 @@ async function onMainWindowLoad({ window }, reason) {
 
 async function onMainWindowUnload({ window }, reason) {
   pluginScope?.ZoteroGlass?.onMainWindowUnload(window);
+}
+
+async function onLibraryViewLoad({ window, libraryView }, reason) {
+  pluginScope?.ZoteroGlass?.onLibraryViewLoad(window, libraryView);
+}
+
+async function onLibraryViewUnload({ window, libraryView }, reason) {
+  pluginScope?.ZoteroGlass?.onLibraryViewUnload(window, libraryView);
 }
 
 async function shutdown({ id, version, resourceURI, rootURI }, reason) {

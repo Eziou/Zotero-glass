@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.51 - 2026-12-26
+
+- Added Zotero 11.0 compatibility (`strict_max_version` updated to `11.0.*`, retaining Zotero 9.x and 10.x support).
+- Updated main window detection and `bootstrap.js` lifecycle hooks (`onLibraryViewLoad` / `onLibraryViewUnload`) for Zotero 11's multi-window and `<library-view>` multi-tab architecture.
+- Updated script loading in `bootstrap.js` to pass `allowUnsafeURL: true` via `loadSubScriptWithOptions` for Firefox 153 ESR compatibility (Mozilla bug 1974213).
+- Extended library and sidebar CSS selectors to cover class-based elements and suffixed splitter IDs in secondary library tabs, plus Zotero 11 reader popups and views.
+- Updated `NativeGlassBridge` to force `NSAppearanceNameDarkAqua` on `NSVisualEffectView`, recognize dynamic Zotero 11 window titles (`<Tab> - Zotero`), and paint configurable per-window native reader tint regions instead of leaving the reader viewport untinted.
+- Fixed Zotero 11 PDF reader toolbar styling (`#reader-ui > div > .toolbar`) and boosted toolbar/sidebar icon and text contrast for readability over bright backgrounds.
+- Added dedicated PDF Reader appearance controls (`阅读器背景透明度`, `菜单栏与工具栏统一`, `顶部菜单栏透明度`, `工具栏透明度`, `阅读器背景颜色`) and widened transparency sliders to `5%–95%`.
+- Extended Ethereal Style tag cell discovery and invalidation across multiple `<library-view>` tabs.
+
 ## 0.2.50 - 2026-10-09
 
 - User-reported runtime validation on Zotero 10 found no issues.

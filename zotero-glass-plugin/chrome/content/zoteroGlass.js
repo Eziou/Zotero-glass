@@ -55,25 +55,14 @@ var NativeGlassBridge = {
     return this.status();
   },
 
-  applyTintRegions(plugin, geometry, config) {
+  applyTintRegions(plugin, geometry, config, readerConfig = null) {
     if (!this.available || !geometry) {
       return false;
     }
 
     try {
       const app = this.sharedApplication();
-      let window = this.f.msg_id(app, this.sel("mainWindow"));
-      if (this.isNil(window)) {
-        window = this.f.msg_id(app, this.sel("keyWindow"));
-      }
-      if (this.isNil(window)) {
-        return false;
-      }
-
-      const contentView = this.f.msg_id(window, this.sel("contentView"));
-      const effectView = this.findSubviewWithIdentifier(contentView, "ZoteroGlassEffectView");
-      const fullTint = this.findSubviewWithIdentifier(effectView, "ZoteroGlassTintView");
-      if (this.isNil(effectView) || this.isNil(fullTint)) {
+      if (this.isNil(app)) {
         return false;
       }
 
@@ -88,40 +77,129 @@ var NativeGlassBridge = {
         alpha
       );
       const cgColor = this.f.msg_id(tintColor, this.sel("CGColor"));
-      const cutouts = Array.isArray(geometry.cutouts) ? geometry.cutouts : [];
 
-      if (!cutouts.length) {
-        this.setTintView(fullTint, this.largeRect(), cgColor, false);
-        this.hideTintRegions(effectView, 0);
-        return true;
+      const readerAppearance = readerConfig || config;
+      const readerRgb = plugin.hexToRgb(readerAppearance.backgroundColor);
+      const readerAlpha = plugin.overlayAlphaForTransparency(readerAppearance.backgroundTransparency);
+      const readerTintColor = this.f.msg_id_d4(
+        this.cls("NSColor"),
+        this.sel("colorWithCalibratedRed:green:blue:alpha:"),
+        readerRgb.red,
+        readerRgb.green,
+        readerRgb.blue,
+        readerAlpha
+      );
+      const readerCgColor = this.f.msg_id(readerTintColor, this.sel("CGColor"));
+
+      if (Array.isArray(geometry.windows) && geometry.windows.length > 0) {
+        const windows = this.f.msg_id(app, this.sel("windows"));
+        const count = Number(this.f.msg_ulong(windows, this.sel("count")));
+        const remaining = geometry.windows.slice();
+        const unmatched = [];
+        let updated = false;
+
+        for (let i = 0; i < count; i++) {
+          const nsWindow = this.f.msg_id_ulong(windows, this.sel("objectAtIndex:"), i);
+          if (!this.isZoteroMainWindow(nsWindow)) {
+            continue;
+          }
+          const matchedIndex = remaining.findIndex(entry =>
+            entry?.title && this.windowHasTitle(nsWindow, entry.title)
+          );
+          if (matchedIndex !== -1) {
+            const [entry] = remaining.splice(matchedIndex, 1);
+            if (this.applyTintGeometryToNSWindow(plugin, nsWindow, entry, cgColor, readerCgColor)) {
+              updated = true;
+            }
+          } else {
+            unmatched.push(nsWindow);
+          }
+        }
+
+        for (const nsWindow of unmatched) {
+          const fallback = remaining.shift() || { width: 1, height: 1, cutouts: [] };
+          if (this.applyTintGeometryToNSWindow(plugin, nsWindow, fallback, cgColor, readerCgColor)) {
+            updated = true;
+          }
+        }
+        return updated;
       }
 
-      const nativeCutouts = cutouts.map(rect => ({
-        x: rect.x,
-        y: geometry.height - rect.y - rect.height,
-        width: rect.width,
-        height: rect.height,
-      }));
-      const regions = plugin.tintRegionsForCutouts(
-        { x: 0, y: 0, width: 10000, height: 10000 },
-        nativeCutouts
-      ).slice(0, this.maxTintRegions);
-
-      this.f.msg_void_bool(fullTint, this.sel("setHidden:"), 1);
-      for (let i = 0; i < regions.length; i++) {
-        const view = this.ensureTintRegion(effectView, i);
-        this.setTintView(view, this.nsRect(regions[i]), cgColor, false);
+      let window = this.f.msg_id(app, this.sel("mainWindow"));
+      if (this.isNil(window)) {
+        window = this.f.msg_id(app, this.sel("keyWindow"));
       }
-      this.hideTintRegions(effectView, regions.length);
-      return true;
+      if (this.isNil(window)) {
+        return false;
+      }
+      return this.applyTintGeometryToNSWindow(plugin, window, geometry, cgColor, readerCgColor);
     } catch (error) {
       plugin.log("native tint region update failed: " + error);
       return false;
     }
   },
 
-  ensureTintRegion(effectView, index) {
-    const identifier = "ZoteroGlassTintRegion" + index;
+  applyTintGeometryToNSWindow(plugin, window, geometry, cgColor, readerCgColor = null) {
+    if (this.isNil(window) || !geometry) {
+      return false;
+    }
+    const contentView = this.f.msg_id(window, this.sel("contentView"));
+    const effectView = this.findSubviewWithIdentifier(contentView, "ZoteroGlassEffectView");
+    const fullTint = this.findSubviewWithIdentifier(effectView, "ZoteroGlassTintView");
+    if (this.isNil(effectView) || this.isNil(fullTint)) {
+      return false;
+    }
+
+    const cutouts = Array.isArray(geometry.cutouts) ? geometry.cutouts : [];
+    if (!cutouts.length) {
+      this.setTintView(fullTint, this.largeRect(), cgColor, false);
+      this.hideTintRegions(effectView, 0);
+      this.hideReaderTintRegions(effectView, 0);
+      return true;
+    }
+
+    if (readerCgColor) {
+      // Cover the whole reader window with one continuous native tint so the
+      // top tab bar and reader toolbar never show a horizontal seam or color step.
+      this.setTintView(fullTint, this.largeRect(), readerCgColor, false);
+      this.hideTintRegions(effectView, 0);
+      this.hideReaderTintRegions(effectView, 0);
+      return true;
+    }
+
+    const nativeCutouts = cutouts.map(rect => ({
+      x: rect.x,
+      y: geometry.height - rect.y - rect.height,
+      width: rect.width,
+      height: rect.height,
+    }));
+    const regions = plugin.tintRegionsForCutouts(
+      { x: 0, y: 0, width: 10000, height: 10000 },
+      nativeCutouts
+    ).slice(0, this.maxTintRegions);
+
+    this.f.msg_void_bool(fullTint, this.sel("setHidden:"), 1);
+    for (let i = 0; i < regions.length; i++) {
+      const view = this.ensureTintRegion(effectView, i);
+      this.setTintView(view, this.nsRect(regions[i]), cgColor, false);
+    }
+    this.hideTintRegions(effectView, regions.length);
+    this.hideReaderTintRegions(effectView, 0);
+    return true;
+  },
+
+  windowHasTitle(window, expectedTitle) {
+    try {
+      const title = this.f.msg_id(window, this.sel("title"));
+      return !this.isNil(title) && Boolean(
+        this.f.msg_bool_id(title, this.sel("isEqualToString:"), this.nsString(expectedTitle))
+      );
+    } catch (error) {
+      return false;
+    }
+  },
+
+  ensureNamedTintView(effectView, identifier) {
     let view = this.findSubviewWithIdentifier(effectView, identifier);
     if (!this.isNil(view)) {
       return view;
@@ -138,6 +216,14 @@ var NativeGlassBridge = {
     return view;
   },
 
+  ensureTintRegion(effectView, index) {
+    return this.ensureNamedTintView(effectView, "ZoteroGlassTintRegion" + index);
+  },
+
+  ensureReaderTintRegion(effectView, index) {
+    return this.ensureNamedTintView(effectView, "ZoteroGlassReaderTintView" + index);
+  },
+
   setTintView(view, rect, cgColor, hidden) {
     if (this.isNil(view)) {
       return;
@@ -151,6 +237,15 @@ var NativeGlassBridge = {
   hideTintRegions(effectView, startIndex) {
     for (let i = startIndex; i < this.maxTintRegions; i++) {
       const view = this.findSubviewWithIdentifier(effectView, "ZoteroGlassTintRegion" + i);
+      if (!this.isNil(view)) {
+        this.f.msg_void_bool(view, this.sel("setHidden:"), 1);
+      }
+    }
+  },
+
+  hideReaderTintRegions(effectView, startIndex) {
+    for (let i = startIndex; i < this.maxTintRegions; i++) {
+      const view = this.findSubviewWithIdentifier(effectView, "ZoteroGlassReaderTintView" + i);
       if (!this.isNil(view)) {
         this.f.msg_void_bool(view, this.sel("setHidden:"), 1);
       }
@@ -341,6 +436,7 @@ var NativeGlassBridge = {
     this.f.msg_void_long(effectView, this.sel("setBlendingMode:"), 0);
     this.f.msg_void_long(effectView, this.sel("setState:"), 1);
     this.f.msg_void_bool(effectView, this.sel("setEmphasized:"), 0);
+    this.applyDarkAppearance(effectView);
 
     let tintView = this.findSubviewWithIdentifier(effectView, "ZoteroGlassTintView");
     if (this.isNil(tintView)) {
@@ -369,6 +465,26 @@ var NativeGlassBridge = {
     this.f.msg_void_ptr(layer, this.sel("setBackgroundColor:"), cgColor);
     this.f.msg_void_bool(tintView, this.sel("setHidden:"), 0);
     this.hideTintRegions(effectView, 0);
+    this.hideReaderTintRegions(effectView, 0);
+  },
+
+  applyDarkAppearance(view) {
+    try {
+      const appearanceClass = this.cls("NSAppearance");
+      if (this.isNil(appearanceClass) || this.isNil(view)) {
+        return;
+      }
+      const dark = this.f.msg_id_id(
+        appearanceClass,
+        this.sel("appearanceNamed:"),
+        this.nsString("NSAppearanceNameDarkAqua")
+      );
+      if (!this.isNil(dark)) {
+        this.f.msg_void_id(view, this.sel("setAppearance:"), dark);
+      }
+    } catch (error) {
+      // Keep running even if an older AppKit build lacks the named appearance.
+    }
   },
 
   findSubviewWithIdentifier(parent, identifier) {
@@ -519,8 +635,13 @@ var NativeGlassBridge = {
   isZoteroMainWindow(window) {
     try {
       const title = this.f.msg_id(window, this.sel("title"));
-      return !this.isNil(title) && Boolean(
-        this.f.msg_bool_id(title, this.sel("isEqualToString:"), this.nsString("Zotero"))
+      if (this.isNil(title)) {
+        return false;
+      }
+      return Boolean(
+        this.f.msg_bool_id(title, this.sel("isEqualToString:"), this.nsString("Zotero")) ||
+        this.f.msg_bool_id(title, this.sel("hasSuffix:"), this.nsString(" - Zotero")) ||
+        this.f.msg_bool_id(title, this.sel("hasSuffix:"), this.nsString(" — Zotero"))
       );
     } catch (error) {
       return false;
@@ -573,7 +694,7 @@ var NativeGlassBridge = {
 };
 
 var ZoteroGlass = {
-  version: "0.2.50",
+  version: "0.2.51",
   pluginID: "zotero-glass@avi7ii.github.io",
   menuID: "zotero-glass-menuitem",
   separatorID: "zotero-glass-menuseparator",
@@ -607,6 +728,13 @@ var ZoteroGlass = {
       blurStrength: 100,
       backgroundColor: "#06090A",
       glassMaterial: "sidebar",
+    },
+    reader: {
+      backgroundTransparency: 0.52,
+      unifyTitleBar: false,
+      titleBarTransparency: 0.58,
+      toolbarTransparency: 0.88,
+      backgroundColor: "#121518",
     },
   },
   get configPath() {
@@ -654,29 +782,83 @@ var ZoteroGlass = {
     }
   },
 
-  addToAllWindows() {
+  isMainWindowDocument(doc) {
+    return Boolean(
+      doc?.getElementById?.("zotero-pane") ||
+      doc?.getElementById?.("zotero-pane-stack") ||
+      doc?.getElementById?.("tabs-deck") ||
+      doc?.getElementById?.("zotero-title-bar")
+    );
+  },
+
+  forEachMainWindow(callback) {
     const enumerator = Services.wm.getEnumerator(null);
     while (enumerator.hasMoreElements()) {
       const win = enumerator.getNext();
-      if (win?.document?.getElementById("zotero-pane")) {
-        this.onMainWindowLoad(win);
+      if (this.isMainWindowDocument(win?.document)) {
+        callback(win);
       }
     }
   },
 
+  getLibraryViews(win) {
+    const views = win?.ZoteroPane?.libraryViews;
+    return Array.isArray(views) ? views.filter(Boolean) : [];
+  },
+
+  addToAllWindows() {
+    this.forEachMainWindow(win => {
+      this.onMainWindowLoad(win);
+    });
+  },
+
   onMainWindowLoad(win) {
-    const doc = win.document;
-    if (!doc?.getElementById("zotero-pane")) {
+    const doc = win?.document;
+    if (!this.isMainWindowDocument(doc)) {
       return;
     }
 
     doc.documentElement.setAttribute("zotero-glass-active", "true");
     this.installStylesheet(doc);
     this.installMenuItem(win);
-    this.installToolbarButton(win);
+    const libraryViews = this.getLibraryViews(win);
+    if (libraryViews.length) {
+      for (const view of libraryViews) {
+        this.installToolbarButton(win, view);
+      }
+    } else {
+      this.installToolbarButton(win);
+    }
     this.applyConfig(this.readConfig());
     this.installStyleTagRenderHook(win);
     this.refreshVisibleStyleTags(doc);
+  },
+
+  onLibraryViewLoad(win, libraryView) {
+    const targetWin = win || libraryView?.ownerDocument?.defaultView;
+    const doc = targetWin?.document || libraryView?.ownerDocument;
+    if (!doc || !this.isMainWindowDocument(doc)) {
+      return;
+    }
+
+    if (doc.documentElement?.getAttribute("zotero-glass-active") !== "true") {
+      this.onMainWindowLoad(targetWin);
+    }
+    this.installToolbarButton(targetWin, libraryView);
+    this.installStyleTagRenderHook(targetWin, libraryView);
+    this.refreshVisibleStyleTags(doc, libraryView);
+  },
+
+  onLibraryViewUnload(win, libraryView) {
+    const root = libraryView || win?.document;
+    if (!root?.querySelectorAll) {
+      return;
+    }
+    for (const button of Array.from(
+      root.querySelectorAll(`.${this.toolbarbuttonID}, #${this.toolbarbuttonID}`)
+    )) {
+      button.remove();
+    }
   },
 
   onMainWindowUnload(win) {
@@ -685,6 +867,11 @@ var ZoteroGlass = {
     doc?.documentElement?.removeAttribute("zotero-glass-reader-active");
     doc?.getElementById(this.menuID)?.remove();
     doc?.getElementById(this.separatorID)?.remove();
+    for (const button of Array.from(
+      doc?.querySelectorAll?.(`.${this.toolbarbuttonID}, #${this.toolbarbuttonID}`) || []
+    )) {
+      button.remove();
+    }
     doc?.getElementById(this.toolbarbuttonID)?.remove();
     doc?.getElementById(this.stylesheetID)?.remove();
     this.removeStyleTagRenderHook(win);
@@ -717,38 +904,67 @@ var ZoteroGlass = {
     this.log("menu entry installed");
   },
 
-  installToolbarButton(win) {
-    const doc = win.document;
-    if (doc.getElementById(this.toolbarbuttonID)) {
+  installToolbarButton(win, libraryView = null) {
+    const doc = win?.document || libraryView?.ownerDocument;
+    if (!doc) {
+      return;
+    }
+
+    if (libraryView) {
+      if (libraryView.querySelector?.(`.${this.toolbarbuttonID}, #${this.toolbarbuttonID}`)) {
+        return;
+      }
+    } else if (doc.getElementById(this.toolbarbuttonID)) {
+      return;
+    }
+
+    const host = this.findToolbarHost(doc, libraryView);
+    if (!host) {
+      this.log("toolbar host not found");
       return;
     }
 
     const button = this.createXULElement(doc, "toolbarbutton");
-    button.id = this.toolbarbuttonID;
+    const buttonID = !doc.getElementById(this.toolbarbuttonID)
+      ? this.toolbarbuttonID
+      : `${this.toolbarbuttonID}-${libraryView?.tabID || "view"}`;
+    button.id = buttonID;
     button.setAttribute("label", "Zotero Glass");
     button.setAttribute("tooltiptext", "Zotero Glass 偏好设置");
     button.setAttribute("aria-label", "Zotero Glass 偏好设置");
     button.setAttribute("title", "Zotero Glass 偏好设置");
     button.setAttribute("image", "chrome://zotero-glass/content/zotero-glass.svg");
-    button.setAttribute("class", "toolbarbutton-1");
+    button.setAttribute("class", `toolbarbutton-1 ${this.toolbarbuttonID}`);
     button.addEventListener("command", () => this.openPreferences(win));
 
-    const host = this.findToolbarHost(doc);
-    if (host) {
-      const search = doc.getElementById("zotero-tb-search") || doc.querySelector('searchbox, input[type="search"]');
-      if (search?.parentNode === host) {
-        host.insertBefore(button, search);
-      } else {
-        host.appendChild(button);
-      }
-      this.log("toolbar entry installed in " + (host.id || host.localName));
-      return;
+    const search = libraryView
+      ? (libraryView.getElement?.("zotero-tb-search") ||
+         libraryView.querySelector?.('quick-search-textbox, search-textbox, searchbox, input[type="search"]'))
+      : (doc.getElementById("zotero-tb-search") ||
+         doc.querySelector?.('quick-search-textbox, searchbox, input[type="search"]'));
+    if (search?.parentNode === host) {
+      host.insertBefore(button, search);
+    } else {
+      host.appendChild(button);
     }
-
-    this.log("toolbar host not found");
+    this.log("toolbar entry installed in " + (host.id || host.localName));
   },
 
-  findToolbarHost(doc) {
+  findToolbarHost(doc, libraryView = null) {
+    if (libraryView) {
+      for (const id of [
+        "zotero-items-toolbar",
+        "zotero-collections-toolbar",
+        "zotero-toolbar-item-tree",
+      ]) {
+        const node = libraryView.getElement?.(id) || libraryView.querySelector?.(`.${id}`);
+        if (node) {
+          return node;
+        }
+      }
+      return libraryView.querySelector?.("toolbar") || libraryView.querySelector?.('[role="toolbar"]');
+    }
+
     const ids = [
       "zotero-toolbar",
       "zotero-items-toolbar",
@@ -756,12 +972,12 @@ var ZoteroGlass = {
       "zotero-tb-wrapper",
     ];
     for (const id of ids) {
-      const node = doc.getElementById(id);
+      const node = doc.getElementById(id) || doc.querySelector?.(`.${id}`);
       if (node) {
         return node;
       }
     }
-    return doc.querySelector("toolbar") || doc.querySelector('[role="toolbar"]');
+    return doc.querySelector?.("toolbar") || doc.querySelector?.('[role="toolbar"]');
   },
 
   installStylesheet(doc) {
@@ -820,7 +1036,7 @@ var ZoteroGlass = {
         .getService(Ci.nsIStyleSheetService);
       const css = `
 /* zotero-glass-config */
-${this.readerSidebarGlassCSS(this.sidebarAppearanceConfig(next))}
+${this.readerSidebarGlassCSS(this.sidebarAppearanceConfig(next), this.readerAppearanceConfig(next))}
 `;
       const uri = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css));
       service.loadAndRegisterSheet(uri, service.USER_SHEET);
@@ -851,12 +1067,17 @@ ${this.readerSidebarGlassCSS(this.sidebarAppearanceConfig(next))}
     }
   },
 
-  readerSidebarGlassCSS(appearance) {
+  readerSidebarGlassCSS(appearance, readerAppearance = null) {
     const config = this.sanitizeAppearanceConfig(appearance, this.defaults.sidebar);
+    const readerConfig = this.sanitizeReaderConfig(readerAppearance, this.defaults.reader);
     const channels = this.cssRgbChannels(config.backgroundColor);
+    const readerChannels = this.cssRgbChannels(readerConfig.backgroundColor);
     const alpha = this.overlayAlphaForTransparency(config.backgroundTransparency);
     const strongAlpha = this.clamp(alpha + 0.055, 0.08, 0.72);
-    const toolbarAlpha = this.clamp(alpha + 0.10, 0.14, 0.32);
+    const toolbarAlpha = this.toolbarOverlayAlphaForTransparency(readerConfig.toolbarTransparency);
+    const titleBarAlpha = readerConfig.unifyTitleBar
+      ? toolbarAlpha
+      : this.toolbarOverlayAlphaForTransparency(readerConfig.titleBarTransparency);
     const borderAlpha = this.clamp(alpha + 0.06, 0.08, 0.58);
     const blur = Math.round(this.clamp(config.blurStrength, 0, 100) * 1.55);
     const saturation = (1.08 + this.clamp(config.blurStrength, 0, 100) / 100 * 0.52).toFixed(2);
@@ -866,7 +1087,8 @@ ${this.readerSidebarGlassCSS(this.sidebarAppearanceConfig(next))}
   --zotero-glass-sidebar-rgb: ${channels};
   --zotero-glass-sidebar-bg: rgba(${channels}, ${alpha.toFixed(3)});
   --zotero-glass-sidebar-bg-strong: rgba(${channels}, ${strongAlpha.toFixed(3)});
-  --zotero-glass-reader-toolbar-bg: rgba(${channels}, ${toolbarAlpha.toFixed(3)});
+  --zotero-glass-reader-titlebar-bg: rgba(${readerChannels}, ${titleBarAlpha.toFixed(3)});
+  --zotero-glass-reader-toolbar-bg: rgba(${readerChannels}, ${toolbarAlpha.toFixed(3)});
   --zotero-glass-sidebar-border: rgba(255, 255, 255, ${borderAlpha.toFixed(3)});
   --zotero-glass-sidebar-blur: ${blur}px;
   --zotero-glass-sidebar-saturate: ${saturation};
@@ -893,7 +1115,9 @@ body,
 }
 
 :root[zotero-glass-active="true"] #zotero-collections-pane,
+:root[zotero-glass-active="true"] .zotero-collections-pane,
 :root[zotero-glass-active="true"] #zotero-item-pane,
+:root[zotero-glass-active="true"] .zotero-item-pane,
 :root[zotero-glass-active="true"] #zotero-context-pane,
 :root[zotero-glass-active="true"] #zotero-item-pane-content,
 #reader #sidebarContainer,
@@ -1038,7 +1262,9 @@ body.sidebar-open #sidebarContainer {
 #reader-ui #sidebarContainer .sidebar-toolbar,
 #reader-ui #sidebarContent .viewWrapper,
 #reader-ui #thumbnailsView,
+#reader-ui .thumbnails-view,
 #reader-ui #outlineView,
+#reader-ui .outline-view,
 #reader-ui #annotationsView,
 #reader-ui #split-view,
 #reader-ui .split-view,
@@ -1060,15 +1286,46 @@ body.sidebar-open #sidebarContainer {
   -webkit-backdrop-filter: none !important;
 }
 
+:root[zotero-glass-reader-active="true"] #zotero-title-bar {
+  background: var(--zotero-glass-reader-titlebar-bg) !important;
+  background-color: var(--zotero-glass-reader-titlebar-bg) !important;
+  background-image: none !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 #reader-ui > .toolbar,
-#reader > .toolbar {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.008)),
-    var(--zotero-glass-reader-toolbar-bg) !important;
+#reader-ui > div > .toolbar,
+#reader > .toolbar,
+#reader > div > .toolbar {
+  --fill-primary: rgba(255, 255, 255, 0.96) !important;
+  --fill-secondary: rgba(255, 255, 255, 0.88) !important;
+  --fill-tertiary: rgba(255, 255, 255, 0.68) !important;
+  --fill-quinary: rgba(255, 255, 255, 0.12) !important;
+  --fill-quarternary: rgba(255, 255, 255, 0.18) !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  background: var(--zotero-glass-reader-toolbar-bg) !important;
   background-color: var(--zotero-glass-reader-toolbar-bg) !important;
-  border-bottom: 1px solid var(--zotero-glass-sidebar-border) !important;
-  backdrop-filter: blur(42px) saturate(1.45) !important;
-  -webkit-backdrop-filter: blur(42px) saturate(1.45) !important;
+  background-image: none !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#reader-ui > .toolbar .toolbar-button,
+#reader-ui > div > .toolbar .toolbar-button,
+#reader > .toolbar .toolbar-button,
+#reader > div > .toolbar .toolbar-button {
+  color: rgba(255, 255, 255, 0.90) !important;
+}
+
+#reader-ui #sidebarContainer {
+  --fill-primary: rgba(255, 255, 255, 0.94) !important;
+  --fill-secondary: rgba(255, 255, 255, 0.80) !important;
+  --fill-tertiary: rgba(255, 255, 255, 0.58) !important;
 }
 `;
   },
@@ -1080,7 +1337,10 @@ body.sidebar-open #sidebarContainer {
 
     try {
       doc.documentElement.setAttribute("zotero-glass-active", "true");
-      const css = this.readerSidebarGlassCSS(this.sidebarAppearanceConfig(config));
+      const css = this.readerSidebarGlassCSS(
+        this.sidebarAppearanceConfig(config),
+        this.readerAppearanceConfig(config)
+      );
       let style = doc.getElementById("zotero-glass-reader-sidebar-style");
       if (!style) {
         style = doc.createElementNS("http://www.w3.org/1999/xhtml", "style");
@@ -1260,10 +1520,10 @@ body.sidebar-open #sidebarContainer {
     return null;
   },
 
-  installStyleTagRenderHook(win) {
+  installStyleTagRenderHook(win, libraryView = null) {
     let prototype = null;
     try {
-      // Zotero 10 keeps _renderCell on ItemTree; CollectionViewItemTree inherits it.
+      // Zotero 10/11 keep _renderCell on ItemTree; CollectionViewItemTree inherits it.
       // Wrapping the base preserves custom column renderers and row subclasses.
       prototype = win?.require?.("zotero/itemTree")?.prototype;
     } catch (error) {
@@ -1295,9 +1555,28 @@ body.sidebar-open #sidebarContainer {
     wrapper.__zoteroGlassStyleTagHook = true;
     prototype._renderCell = wrapper;
     this.styleRenderHooks.set(prototype, { original, wrapper });
-    const tree = win?.ZoteroPane?.itemsView?.tree;
-    if (typeof tree?.invalidate === "function") {
-      tree.invalidate();
+    const trees = new Set();
+    if (libraryView?.itemsView?.tree) {
+      trees.add(libraryView.itemsView.tree);
+    } else {
+      const libraryViews = this.getLibraryViews(win);
+      if (libraryViews.length) {
+        for (const view of libraryViews) {
+          if (view?.itemsView?.tree) {
+            trees.add(view.itemsView.tree);
+          }
+        }
+      } else {
+        const tree = win?.ZoteroPane?.itemsView?.tree;
+        if (tree) {
+          trees.add(tree);
+        }
+      }
+    }
+    for (const tree of trees) {
+      if (typeof tree?.invalidate === "function") {
+        tree.invalidate();
+      }
     }
     return true;
   },
@@ -1325,19 +1604,14 @@ body.sidebar-open #sidebarContainer {
       return { windows: 0, hooks: 0, cells: 0 };
     }
     const result = { windows: 0, hooks: 0, cells: 0 };
-    const enumerator = Services.wm.getEnumerator(null);
-    while (enumerator.hasMoreElements()) {
-      const win = enumerator.getNext();
+    this.forEachMainWindow(win => {
       const doc = win?.document;
-      if (!doc?.getElementById("zotero-pane")) {
-        continue;
-      }
       result.windows += 1;
       if (this.installStyleTagRenderHook(win)) {
         result.hooks += 1;
       }
       result.cells += this.refreshVisibleStyleTags(doc);
-    }
+    });
     this.log(
       "Style tag integration after " + trigger +
       ": windows=" + result.windows +
@@ -1347,18 +1621,35 @@ body.sidebar-open #sidebarContainer {
     return result;
   },
 
-  refreshVisibleStyleTags(doc) {
-    if (!doc?.getElementById("zotero-items-tree")) {
+  refreshVisibleStyleTags(doc, libraryView = null) {
+    const scope = libraryView || doc;
+    const hasItemsTree = libraryView
+      ? Boolean(
+          libraryView.getElement?.("zotero-items-tree") ||
+          libraryView.querySelector?.(".zotero-items-tree")
+        )
+      : Boolean(
+          doc?.getElementById?.("zotero-items-tree") ||
+          doc?.querySelector?.(".zotero-items-tree")
+        );
+    if (!scope?.querySelectorAll || !hasItemsTree) {
       return 0;
     }
     let touched = 0;
-    for (const [kind, selector] of [
-      ["status", "#zotero-items-tree .cell.zoterostyle-status"],
-      ["textTags", "#zotero-items-tree .cell.zoterostyle-textTags"],
-      ["publicationTags", "#zotero-items-tree .cell.zoterostyle-publicationTags"],
+    for (const [kind, selectors] of [
+      ["status", ["#zotero-items-tree .cell.zoterostyle-status", ".zotero-items-tree .cell.zoterostyle-status"]],
+      ["textTags", ["#zotero-items-tree .cell.zoterostyle-textTags", ".zotero-items-tree .cell.zoterostyle-textTags"]],
+      ["publicationTags", ["#zotero-items-tree .cell.zoterostyle-publicationTags", ".zotero-items-tree .cell.zoterostyle-publicationTags"]],
     ]) {
-      for (const cell of Array.from(doc.querySelectorAll(selector))) {
-        touched += this.decorateStyleTagCell(kind, cell);
+      const seen = new Set();
+      for (const selector of selectors) {
+        for (const cell of Array.from(scope.querySelectorAll(selector) || [])) {
+          if (seen.has(cell)) {
+            continue;
+          }
+          seen.add(cell);
+          touched += this.decorateStyleTagCell(kind, cell);
+        }
       }
     }
     return touched;
@@ -1395,13 +1686,14 @@ body.sidebar-open #sidebarContainer {
     return NativeGlassBridge.applyTintRegions(
       this,
       geometry,
-      this.appearanceConfig(config)
+      this.appearanceConfig(config),
+      this.readerAppearanceConfig(config)
     );
   },
 
-  readerGlassGeometry() {
+  readerGlassGeometryForWindow(win) {
     let geometry = null;
-    this.forEachOpenDocument(doc => {
+    this.forEachDocumentInWindow(win, doc => {
       if (geometry || !this.isReaderDocument(doc)) {
         return;
       }
@@ -1414,6 +1706,7 @@ body.sidebar-open #sidebarContainer {
 
       const top = this.clamp(translated.rect.y, 0, translated.viewport.height);
       geometry = {
+        title: String(win?.document?.title || ""),
         width: translated.viewport.width,
         height: translated.viewport.height,
         cutouts: [{
@@ -1425,23 +1718,54 @@ body.sidebar-open #sidebarContainer {
       };
     });
 
-    this.setReaderGlassActive(Boolean(geometry));
-    return geometry || { width: 1, height: 1, cutouts: [] };
+    return geometry || {
+      title: String(win?.document?.title || ""),
+      width: 1,
+      height: 1,
+      cutouts: [],
+    };
   },
 
-  setReaderGlassActive(active) {
-    const enumerator = Services.wm.getEnumerator(null);
-    while (enumerator.hasMoreElements()) {
-      const doc = enumerator.getNext()?.document;
-      if (!doc?.getElementById("zotero-pane")) {
-        continue;
+  readerGlassGeometry() {
+    const windowGeometries = [];
+    let activeGeometry = null;
+
+    this.forEachMainWindow(win => {
+      const winGeometry = this.readerGlassGeometryForWindow(win);
+      const hasReader = winGeometry.cutouts.length > 0;
+      this.setReaderGlassActive(hasReader, win);
+      windowGeometries.push(winGeometry);
+      if (!activeGeometry && hasReader) {
+        activeGeometry = winGeometry;
+      }
+    });
+
+    const primary = activeGeometry || { width: 1, height: 1, cutouts: [] };
+    return {
+      width: primary.width,
+      height: primary.height,
+      cutouts: primary.cutouts,
+      windows: windowGeometries,
+    };
+  },
+
+  setReaderGlassActive(active, targetWin = null) {
+    if (targetWin) {
+      const doc = targetWin?.document;
+      if (!this.isMainWindowDocument(doc)) {
+        return;
       }
       if (active) {
         doc.documentElement.setAttribute("zotero-glass-reader-active", "true");
       } else {
         doc.documentElement.removeAttribute("zotero-glass-reader-active");
       }
+      return;
     }
+
+    this.forEachMainWindow(win => {
+      this.setReaderGlassActive(active, win);
+    });
   },
 
   elementRectInTopWindow(element) {
@@ -1625,12 +1949,11 @@ body.sidebar-open #sidebarContainer {
     };
   },
 
-  forEachOpenDocument(callback) {
-    const seen = new Set();
-    const visitWindow = win => {
+  forEachDocumentInWindow(win, callback, seen = new Set()) {
+    const visitWindow = target => {
       let doc = null;
       try {
-        doc = win?.document;
+        doc = target?.document;
       } catch (error) {
         return;
       }
@@ -1654,10 +1977,14 @@ body.sidebar-open #sidebarContainer {
         }
       }
     };
+    visitWindow(win);
+  },
 
+  forEachOpenDocument(callback) {
+    const seen = new Set();
     const enumerator = Services.wm.getEnumerator(null);
     while (enumerator.hasMoreElements()) {
-      visitWindow(enumerator.getNext());
+      this.forEachDocumentInWindow(enumerator.getNext(), callback, seen);
     }
   },
 
@@ -1679,11 +2006,12 @@ body.sidebar-open #sidebarContainer {
   isZoteroOrReaderDocument(doc) {
     return Boolean(
       this.isReaderDocument(doc) ||
-      doc.getElementById("zotero-pane") ||
-      doc.getElementById("zotero-items-tree") ||
-      doc.getElementById("zotero-collections-pane") ||
-      doc.getElementById("zotero-item-pane") ||
-      doc.getElementById("zotero-context-pane")
+      this.isMainWindowDocument(doc) ||
+      doc.getElementById?.("zotero-items-tree") ||
+      doc.getElementById?.("zotero-collections-pane") ||
+      doc.getElementById?.("zotero-item-pane") ||
+      doc.getElementById?.("zotero-context-pane") ||
+      doc.querySelector?.(".zotero-items-tree, .zotero-collections-pane, .zotero-item-pane")
     );
   },
 
@@ -1755,6 +2083,7 @@ body.sidebar-open #sidebarContainer {
       ),
       ...appearance,
       sidebar: this.sanitizeAppearanceConfig(migrated.sidebar, this.defaults.sidebar),
+      reader: this.sanitizeReaderConfig(migrated.reader, this.defaults.reader),
     };
   },
 
@@ -1766,6 +2095,10 @@ body.sidebar-open #sidebarContainer {
       sidebar: {
         ...this.defaults.sidebar,
         ...(config.sidebar?.dark || config.sidebar || {}),
+      },
+      reader: {
+        ...this.defaults.reader,
+        ...(config.reader || {}),
       },
     };
 
@@ -1812,15 +2145,31 @@ body.sidebar-open #sidebarContainer {
     return normalized.sidebar || this.appearanceConfig(normalized);
   },
 
+  readerAppearanceConfig(config) {
+    const normalized = this.sanitizeConfig(config);
+    return this.sanitizeReaderConfig(normalized.reader, this.defaults.reader);
+  },
+
   sanitizeAppearanceConfig(config, fallback = this.defaults) {
     const migrated = { ...fallback, ...(config || {}) };
     return {
-      backgroundTransparency: this.clamp(migrated.backgroundTransparency, 0.35, 0.92),
+      backgroundTransparency: this.clamp(migrated.backgroundTransparency, 0.05, 0.95),
       blurStrength: Math.round(this.clamp(migrated.blurStrength, 0, 100)),
       backgroundColor: this.sanitizeColor(migrated.backgroundColor, fallback.backgroundColor),
       glassMaterial: ["auto", "window", "sidebar", "menu", "hud", "underWindow"].includes(migrated.glassMaterial)
         ? migrated.glassMaterial
         : fallback.glassMaterial,
+    };
+  },
+
+  sanitizeReaderConfig(config, fallback = this.defaults.reader) {
+    const migrated = { ...fallback, ...(config || {}) };
+    return {
+      backgroundTransparency: this.clamp(migrated.backgroundTransparency, 0.05, 0.95),
+      unifyTitleBar: migrated.unifyTitleBar === true,
+      titleBarTransparency: this.clamp(migrated.titleBarTransparency, 0.05, 1),
+      toolbarTransparency: this.clamp(migrated.toolbarTransparency, 0.05, 1),
+      backgroundColor: this.sanitizeColor(migrated.backgroundColor, fallback.backgroundColor),
     };
   },
 
@@ -1871,7 +2220,11 @@ body.sidebar-open #sidebarContainer {
   },
 
   overlayAlphaForTransparency(transparency) {
-    return this.clamp(1 - transparency, 0.06, 0.65);
+    return this.clamp(1 - transparency, 0.05, 0.95);
+  },
+
+  toolbarOverlayAlphaForTransparency(transparency) {
+    return this.clamp(1 - transparency, 0, 0.95);
   },
 
   hexToRgb(hex) {
@@ -1972,6 +2325,13 @@ ZoteroGlass.preferences = {
     sidebarBackgroundColor: "backgroundColor",
   },
 
+  readerInputMap: {
+    readerBackgroundTransparency: "backgroundTransparency",
+    readerTitleBarTransparency: "titleBarTransparency",
+    readerToolbarTransparency: "toolbarTransparency",
+    readerBackgroundColor: "backgroundColor",
+  },
+
   materialNames: {
     auto: "自动",
     hud: "HUD",
@@ -2007,14 +2367,22 @@ ZoteroGlass.preferences = {
     );
 
     this.render(this.api.readConfig());
-    for (const id of [...this.inputIDs, ...this.sidebarInputIDs()]) {
+    for (const id of [...this.inputIDs, ...this.sidebarInputIDs(), ...this.readerInputIDs()]) {
       const input = this.element(id);
-      input.addEventListener("input", () => this.scheduleSave());
-      input.addEventListener("change", () => this.scheduleSave());
+      if (input) {
+        input.addEventListener("input", () => this.scheduleSave());
+        input.addEventListener("change", () => this.scheduleSave());
+      }
     }
     this.element("sidebarIndependent").addEventListener("change", () => {
       this.scheduleSave();
     });
+    const unifyTitleBar = this.element("readerUnifyTitleBar");
+    if (unifyTitleBar) {
+      unifyTitleBar.addEventListener("change", () => {
+        this.scheduleSave();
+      });
+    }
     for (const option of root.querySelectorAll(".material-option")) {
       option.addEventListener("click", () => {
         this.setMaterial(option.dataset.material);
@@ -2048,6 +2416,10 @@ ZoteroGlass.preferences = {
     return Object.keys(this.sidebarInputMap);
   },
 
+  readerInputIDs() {
+    return Object.keys(this.readerInputMap);
+  },
+
   element(id) {
     return this.root.querySelector(`#${id}`);
   },
@@ -2060,12 +2432,21 @@ ZoteroGlass.preferences = {
       ...this.api.defaults.sidebar,
       ...(incoming.sidebar || {}),
     };
+    merged.reader = {
+      ...this.api.defaults.reader,
+      ...(incoming.reader || {}),
+    };
     merged.sidebarIndependent = incoming.sidebarIndependent === true;
     return merged;
   },
 
   format(id, value) {
-    if (id === "backgroundTransparency" || id === "styleTagBackgroundOpacity") {
+    if (
+      id === "backgroundTransparency" ||
+      id === "titleBarTransparency" ||
+      id === "toolbarTransparency" ||
+      id === "styleTagBackgroundOpacity"
+    ) {
       return `${Math.round(Number(value) * 100)}%`;
     }
     if (id === "blurStrength") {
@@ -2113,6 +2494,19 @@ ZoteroGlass.preferences = {
       this.config.sidebar[key] =
         input.type === "range" ? Number(input.value) : input.value;
     }
+    const unifyInput = this.element("readerUnifyTitleBar");
+    if (unifyInput) {
+      this.config.reader.unifyTitleBar = unifyInput.checked;
+    }
+    for (const id of this.readerInputIDs()) {
+      const input = this.element(id);
+      if (!input) {
+        continue;
+      }
+      const key = this.readerInputMap[id];
+      this.config.reader[key] =
+        input.type === "range" ? Number(input.value) : input.value;
+    }
     return this.config;
   },
 
@@ -2133,7 +2527,24 @@ ZoteroGlass.preferences = {
         this.config.sidebar[key]
       );
     }
+    const unifyInput = this.element("readerUnifyTitleBar");
+    if (unifyInput) {
+      unifyInput.checked = this.config.reader.unifyTitleBar === true;
+    }
+    for (const id of this.readerInputIDs()) {
+      const input = this.element(id);
+      if (!input) {
+        continue;
+      }
+      const key = this.readerInputMap[id];
+      input.value = this.config.reader[key];
+      this.element(`${id}-value`).textContent = this.format(
+        key,
+        this.config.reader[key]
+      );
+    }
     this.updateSidebarEnabled();
+    this.updateReaderTitleBarEnabled();
   },
 
   renderValues() {
@@ -2152,7 +2563,19 @@ ZoteroGlass.preferences = {
         this.config.sidebar[key]
       );
     }
+    for (const id of this.readerInputIDs()) {
+      const valueNode = this.element(`${id}-value`);
+      if (!valueNode) {
+        continue;
+      }
+      const key = this.readerInputMap[id];
+      valueNode.textContent = this.format(
+        key,
+        this.config.reader[key]
+      );
+    }
     this.updateSidebarEnabled();
+    this.updateReaderTitleBarEnabled();
   },
 
   updateSidebarEnabled() {
@@ -2162,6 +2585,20 @@ ZoteroGlass.preferences = {
     for (const id of this.sidebarInputIDs()) {
       this.element(id).disabled = !enabled;
     }
+  },
+
+  updateReaderTitleBarEnabled() {
+    const unifyInput = this.element("readerUnifyTitleBar");
+    const controls = this.element("readerTitleBarControls");
+    const titleBarInput = this.element("readerTitleBarTransparency");
+    const label = this.element("readerUnifyTitleBar-value");
+    if (!unifyInput || !controls || !titleBarInput || !label) {
+      return;
+    }
+    const unified = unifyInput.checked;
+    controls.classList.toggle("is-disabled", unified);
+    label.textContent = unified ? "统一" : "独立";
+    titleBarInput.disabled = unified;
   },
 
   setStatus(kind, text) {

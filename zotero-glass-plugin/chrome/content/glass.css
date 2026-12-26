@@ -1,24 +1,47 @@
 :root[zotero-glass-active="true"],
 :root[zotero-glass-active="true"] window,
 :root[zotero-glass-active="true"] dialog,
+:root[zotero-glass-active="true"] #browser,
+:root[zotero-glass-active="true"] #appcontent,
+:root[zotero-glass-active="true"] #zotero-pane-stack,
+:root[zotero-glass-active="true"] #tabs-deck,
+:root[zotero-glass-active="true"] tab-content,
+:root[zotero-glass-active="true"] library-view,
 :root[zotero-glass-active="true"] #zotero-pane,
 :root[zotero-glass-active="true"] #zotero-layout,
+:root[zotero-glass-active="true"] .zotero-trees,
+:root[zotero-glass-active="true"] .zotero-layout-switcher,
 :root[zotero-glass-active="true"] #zotero-collections-pane,
+:root[zotero-glass-active="true"] .zotero-collections-pane,
+:root[zotero-glass-active="true"] .zotero-collections-tree-container,
+:root[zotero-glass-active="true"] .zotero-items-pane-container,
 :root[zotero-glass-active="true"] #zotero-items-pane,
+:root[zotero-glass-active="true"] .zotero-items-pane,
 :root[zotero-glass-active="true"] #zotero-item-pane,
+:root[zotero-glass-active="true"] .zotero-item-pane,
 :root[zotero-glass-active="true"] #zotero-context-pane,
 :root[zotero-glass-active="true"] #zotero-view-tabbox,
 :root[zotero-glass-active="true"] #zotero-view-tabbox-deck,
 :root[zotero-glass-active="true"] #zotero-tabs,
 :root[zotero-glass-active="true"] #zotero-collections-tree,
+:root[zotero-glass-active="true"] .zotero-collections-tree,
 :root[zotero-glass-active="true"] #zotero-items-tree,
+:root[zotero-glass-active="true"] .zotero-items-tree,
 :root[zotero-glass-active="true"] #zotero-items-tree-container,
 :root[zotero-glass-active="true"] #zotero-item-pane-content,
 :root[zotero-glass-active="true"] #zotero-item-pane-message-box,
 :root[zotero-glass-active="true"] #zotero-tb-wrapper,
 :root[zotero-glass-active="true"] #zotero-toolbar,
+:root[zotero-glass-active="true"] .zotero-toolbar,
+:root[zotero-glass-active="true"] #zotero-toolbar-item-tree,
+:root[zotero-glass-active="true"] .zotero-toolbar-item-tree,
+:root[zotero-glass-active="true"] #zotero-toolbar-collection-tree,
+:root[zotero-glass-active="true"] .zotero-toolbar-collection-tree,
 :root[zotero-glass-active="true"] #zotero-items-toolbar,
+:root[zotero-glass-active="true"] .zotero-items-toolbar,
 :root[zotero-glass-active="true"] #zotero-collections-toolbar,
+:root[zotero-glass-active="true"] .zotero-collections-toolbar,
+:root[zotero-glass-active="true"] advanced-search-deck,
 :root[zotero-glass-active="true"] .zotero-pane,
 :root[zotero-glass-active="true"] .virtualized-table,
 :root[zotero-glass-active="true"] .virtualized-table-body,
@@ -48,7 +71,7 @@
 :root[zotero-glass-active="true"] #zotero-title-bar {
   -moz-appearance: none !important;
   background: rgba(7, 9, 10, 0.18) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-bottom: 0 !important;
   box-shadow: none !important;
   outline: none !important;
   backdrop-filter: blur(42px) saturate(1.45) !important;
@@ -57,6 +80,11 @@
 
 :root[zotero-glass-active="true"] #tab-bar-container {
   --tab-border: 0.5px solid rgba(255, 255, 255, 0.18) !important;
+}
+
+:root[zotero-glass-active="true"] #tab-bar-container::before,
+:root[zotero-glass-active="true"] #tab-bar-container::after {
+  border-bottom: 0 !important;
 }
 
 :root[zotero-glass-active="true"] #tab-bar-container .tab:not(:last-child) {
@@ -77,9 +105,8 @@
 :root[zotero-glass-active="true"] #tab-bar-container .tab.selected {
   color: rgba(255, 255, 255, 0.98) !important;
   background: rgba(255, 255, 255, 0.105) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 1px 4px rgba(0, 0, 0, 0.22) !important;
+  border-bottom: 0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
 
 :root[zotero-glass-active="true"] #tab-bar-container .tab.selected .tab-name {
@@ -99,20 +126,28 @@
 }
 
 :root[zotero-glass-active="true"] #zotero-toolbar,
+:root[zotero-glass-active="true"] .zotero-toolbar,
 :root[zotero-glass-active="true"] #zotero-items-toolbar,
-:root[zotero-glass-active="true"] #zotero-collections-toolbar {
+:root[zotero-glass-active="true"] .zotero-items-toolbar,
+:root[zotero-glass-active="true"] #zotero-collections-toolbar,
+:root[zotero-glass-active="true"] .zotero-collections-toolbar {
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table,
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table,
 :root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table-body,
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table-body,
 :root[zotero-glass-active="true"] #zotero-items-tree .windowed-list,
-:root[zotero-glass-active="true"] #zotero-items-tree .drag-image-container {
+:root[zotero-glass-active="true"] .zotero-items-tree .windowed-list,
+:root[zotero-glass-active="true"] #zotero-items-tree .drag-image-container,
+:root[zotero-glass-active="true"] .zotero-items-tree .drag-image-container {
   background-color: transparent !important;
   background-image: none !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table-header {
+:root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table-header,
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table-header {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.004)),
     rgba(7, 9, 10, 0.02) !important;
@@ -122,15 +157,20 @@
 }
 
 :root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table-header .cell,
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table-header .cell,
 :root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table-header .label,
-:root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table-header .resizer {
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table-header .label,
+:root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table-header .resizer,
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table-header .resizer {
   background-color: transparent !important;
   background-image: none !important;
   border-color: rgba(255, 255, 255, 0.06) !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table-header > .cell:not(:last-child),
-:root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table .row > .cell:not(:last-child) {
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table-header > .cell:not(:last-child),
+:root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table .row > .cell:not(:last-child),
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table .row > .cell:not(:last-child) {
   box-sizing: border-box !important;
   border-inline-end: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
@@ -147,16 +187,21 @@
 }
 
 :root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table .row.odd:not(.selected),
-:root[zotero-glass-active="true"] #zotero-items-tree .drag-image-container .row.odd:not(.selected) {
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table .row.odd:not(.selected),
+:root[zotero-glass-active="true"] #zotero-items-tree .drag-image-container .row.odd:not(.selected),
+:root[zotero-glass-active="true"] .zotero-items-tree .drag-image-container .row.odd:not(.selected) {
   background-color: rgba(255, 255, 255, 0.028) !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table .row.even:not(.selected),
-:root[zotero-glass-active="true"] #zotero-items-tree .drag-image-container .row.even:not(.selected) {
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table .row.even:not(.selected),
+:root[zotero-glass-active="true"] #zotero-items-tree .drag-image-container .row.even:not(.selected),
+:root[zotero-glass-active="true"] .zotero-items-tree .drag-image-container .row.even:not(.selected) {
   background-color: rgba(255, 255, 255, 0.014) !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table .row:hover:not(.selected) {
+:root[zotero-glass-active="true"] #zotero-items-tree .virtualized-table .row:hover:not(.selected),
+:root[zotero-glass-active="true"] .zotero-items-tree .virtualized-table .row:hover:not(.selected) {
   background-color: rgba(255, 255, 255, 0.06) !important;
 }
 
@@ -324,67 +369,92 @@
 
 :root[zotero-glass-active="true"] splitter,
 :root[zotero-glass-active="true"] #zotero-collections-splitter,
-:root[zotero-glass-active="true"] #zotero-item-pane-splitter {
+:root[zotero-glass-active="true"] [id^="zotero-collections-splitter-"],
+:root[zotero-glass-active="true"] #zotero-items-splitter,
+:root[zotero-glass-active="true"] .zotero-items-splitter,
+:root[zotero-glass-active="true"] #zotero-item-pane-splitter,
+:root[zotero-glass-active="true"] #zotero-context-splitter,
+:root[zotero-glass-active="true"] #zotero-context-splitter-stacked {
   -moz-appearance: none !important;
   background: transparent !important;
   border-color: transparent !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-tags-splitter,
-:root[zotero-glass-active="true"] #zotero-collections-splitter {
+:root[zotero-glass-active="true"] [id^="zotero-tags-splitter-"],
+:root[zotero-glass-active="true"] #zotero-collections-splitter,
+:root[zotero-glass-active="true"] [id^="zotero-collections-splitter-"] {
   overflow: hidden !important;
   background: transparent !important;
   border: 0 !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-tags-splitter {
+:root[zotero-glass-active="true"] #zotero-tags-splitter,
+:root[zotero-glass-active="true"] [id^="zotero-tags-splitter-"] {
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.055) !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-collections-splitter {
+:root[zotero-glass-active="true"] #zotero-collections-splitter,
+:root[zotero-glass-active="true"] [id^="zotero-collections-splitter-"] {
   box-shadow: inset 1px 0 rgba(255, 255, 255, 0.055) !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-tags-splitter::before,
+:root[zotero-glass-active="true"] [id^="zotero-tags-splitter-"]::before,
 :root[zotero-glass-active="true"] #zotero-tags-splitter::after,
+:root[zotero-glass-active="true"] [id^="zotero-tags-splitter-"]::after,
 :root[zotero-glass-active="true"] #zotero-collections-splitter::before,
+:root[zotero-glass-active="true"] [id^="zotero-collections-splitter-"]::before,
 :root[zotero-glass-active="true"] #zotero-collections-splitter::after,
+:root[zotero-glass-active="true"] [id^="zotero-collections-splitter-"]::after,
 :root[zotero-glass-active="true"] #zotero-tags-splitter > grippy,
-:root[zotero-glass-active="true"] #zotero-collections-splitter > grippy {
+:root[zotero-glass-active="true"] [id^="zotero-tags-splitter-"] > grippy,
+:root[zotero-glass-active="true"] #zotero-collections-splitter > grippy,
+:root[zotero-glass-active="true"] [id^="zotero-collections-splitter-"] > grippy {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-tag-selector-container,
+:root[zotero-glass-active="true"] .zotero-tag-selector-container,
 :root[zotero-glass-active="true"] #zotero-tag-selector,
+:root[zotero-glass-active="true"] .zotero-tag-selector,
 :root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector,
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector,
 :root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-pane,
-:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container {
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector-filter-pane,
+:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container,
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector-filter-container {
   min-width: 0 !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-tag-selector-container,
-:root[zotero-glass-active="true"] #zotero-tag-selector {
+:root[zotero-glass-active="true"] .zotero-tag-selector-container,
+:root[zotero-glass-active="true"] #zotero-tag-selector,
+:root[zotero-glass-active="true"] .zotero-tag-selector {
   width: 100% !important;
   overflow: hidden !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-pane {
+:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-pane,
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector-filter-pane {
   width: 100% !important;
   padding-inline: 8px !important;
   overflow: hidden !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container {
+:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container,
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector-filter-container {
   width: 100% !important;
   border-top: 0 !important;
   box-shadow: none !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container .search {
+:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container .search,
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector-filter-container .search {
   min-width: 0 !important;
   max-width: 100% !important;
   flex: 1 1 0 !important;
@@ -392,37 +462,48 @@
 }
 
 :root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container .search > *,
-:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container .search input {
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector-filter-container .search > *,
+:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-filter-container .search input,
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector-filter-container .search input {
   min-width: 0 !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-actions {
+:root[zotero-glass-active="true"] #zotero-tag-selector .tag-selector-actions,
+:root[zotero-glass-active="true"] .zotero-tag-selector .tag-selector-actions {
   flex: 0 0 auto !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-collections-pane {
+:root[zotero-glass-active="true"] #zotero-collections-pane,
+:root[zotero-glass-active="true"] .zotero-collections-pane {
   min-width: 0 !important;
   overflow: hidden !important;
 }
 
-:root[zotero-glass-active="true"] #zotero-collections-pane[collapsed="true"] {
+:root[zotero-glass-active="true"] #zotero-collections-pane[collapsed="true"],
+:root[zotero-glass-active="true"] .zotero-collections-pane[collapsed="true"] {
   max-width: 0 !important;
   padding: 0 !important;
   border: 0 !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-collections-pane[collapsed="true"] #zotero-toolbar-collection-tree,
+:root[zotero-glass-active="true"] .zotero-collections-pane[collapsed="true"] .zotero-toolbar-collection-tree,
 :root[zotero-glass-active="true"] #zotero-collections-pane[collapsed="true"] #zotero-collections-tree-container,
+:root[zotero-glass-active="true"] .zotero-collections-pane[collapsed="true"] .zotero-collections-tree-container,
 :root[zotero-glass-active="true"] #zotero-collections-pane[collapsed="true"] #zotero-tags-splitter,
-:root[zotero-glass-active="true"] #zotero-collections-pane[collapsed="true"] #zotero-tag-selector-container {
+:root[zotero-glass-active="true"] .zotero-collections-pane[collapsed="true"] [id^="zotero-tags-splitter-"],
+:root[zotero-glass-active="true"] #zotero-collections-pane[collapsed="true"] #zotero-tag-selector-container,
+:root[zotero-glass-active="true"] .zotero-collections-pane[collapsed="true"] .zotero-tag-selector-container {
   visibility: collapse !important;
 }
 
 :root[zotero-glass-active="true"] #zotero-collections-pane,
+:root[zotero-glass-active="true"] .zotero-collections-pane,
 :root[zotero-glass-active="true"] #zotero-item-pane,
+:root[zotero-glass-active="true"] .zotero-item-pane,
 :root[zotero-glass-active="true"] #zotero-context-pane {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01)),
@@ -431,6 +512,7 @@
 }
 
 :root[zotero-glass-active="true"] #zotero-items-pane,
+:root[zotero-glass-active="true"] .zotero-items-pane,
 :root[zotero-glass-active="true"] #zotero-items-tree-container,
 :root[zotero-glass-active="true"] #zotero-item-pane-content {
   background:
@@ -538,7 +620,9 @@ body.enable-horizontal-split-view,
 #reader-ui #sidebarContainer .sidebar-toolbar,
 #reader-ui #sidebarContent .viewWrapper,
 #reader-ui #thumbnailsView,
+#reader-ui .thumbnails-view,
 #reader-ui #outlineView,
+#reader-ui .outline-view,
 #reader-ui #annotationsView,
 #reader-ui #split-view,
 #reader-ui .split-view,
@@ -548,6 +632,7 @@ body.enable-horizontal-split-view,
 #viewer,
 .pdfViewer,
 :root[zotero-glass-reader-active="true"] #zotero-item-pane,
+:root[zotero-glass-reader-active="true"] .zotero-item-pane,
 :root[zotero-glass-reader-active="true"] #zotero-context-pane,
 :root[zotero-glass-reader-active="true"] #zotero-context-pane-inner,
 :root[zotero-glass-reader-active="true"] .zotero-context-pane,
@@ -560,16 +645,47 @@ body.enable-horizontal-split-view,
   -webkit-backdrop-filter: none !important;
 }
 
-/* Keep reader and web-reader toolbars on the same glass tier as the tab bar. */
+/* Allow top tab bar and reader toolbar to unify or layer independently without seam lines. */
+:root[zotero-glass-reader-active="true"] #zotero-title-bar {
+  background: var(--zotero-glass-reader-titlebar-bg, rgba(18, 21, 24, 0.42)) !important;
+  background-color: var(--zotero-glass-reader-titlebar-bg, rgba(18, 21, 24, 0.42)) !important;
+  background-image: none !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 #reader-ui > .toolbar,
-#reader > .toolbar {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.008)),
-    rgba(7, 9, 10, 0.18) !important;
-  background-color: rgba(7, 9, 10, 0.18) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
-  backdrop-filter: blur(42px) saturate(1.45) !important;
-  -webkit-backdrop-filter: blur(42px) saturate(1.45) !important;
+#reader-ui > div > .toolbar,
+#reader > .toolbar,
+#reader > div > .toolbar {
+  --fill-primary: rgba(255, 255, 255, 0.96) !important;
+  --fill-secondary: rgba(255, 255, 255, 0.88) !important;
+  --fill-tertiary: rgba(255, 255, 255, 0.68) !important;
+  --fill-quinary: rgba(255, 255, 255, 0.12) !important;
+  --fill-quarternary: rgba(255, 255, 255, 0.18) !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  background: var(--zotero-glass-reader-toolbar-bg, rgba(18, 21, 24, 0.12)) !important;
+  background-color: var(--zotero-glass-reader-toolbar-bg, rgba(18, 21, 24, 0.12)) !important;
+  background-image: none !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#reader-ui > .toolbar .toolbar-button,
+#reader-ui > div > .toolbar .toolbar-button,
+#reader > .toolbar .toolbar-button,
+#reader > div > .toolbar .toolbar-button {
+  color: rgba(255, 255, 255, 0.90) !important;
+}
+
+#reader-ui #sidebarContainer {
+  --fill-primary: rgba(255, 255, 255, 0.94) !important;
+  --fill-secondary: rgba(255, 255, 255, 0.80) !important;
+  --fill-tertiary: rgba(255, 255, 255, 0.58) !important;
 }
 
 /* Reader controls need a readable surface above the continuous window glass. */
@@ -585,6 +701,11 @@ body.enable-horizontal-split-view,
 #reader-ui .reference-popup,
 #reader-ui .footnote-popup,
 #reader-ui .context-menu,
+#reader-ui .theme-popup,
+#reader-ui .utility-popup,
+#reader-ui .read-aloud-popup,
+#reader-ui .read-aloud-voices-popup,
+#reader-ui .read-aloud-first-run-popup,
 #reader-ui .read-aloud-annotation-popup {
   --zotero-glass-popup-bg: rgba(16, 19, 21, 0.68);
   --color-background: rgba(16, 19, 21, 0.78) !important;
@@ -629,6 +750,7 @@ body.enable-horizontal-split-view,
 }
 
 :root[zotero-glass-reader-active="true"] #zotero-item-pane *,
+:root[zotero-glass-reader-active="true"] .zotero-item-pane *,
 :root[zotero-glass-reader-active="true"] #zotero-context-pane * {
   --material-sidepane: transparent !important;
   --material-background: transparent !important;
@@ -659,7 +781,8 @@ body.enable-horizontal-split-view,
   background-color: white !important;
 }
 
-#zotero-glass-toolbarbutton {
+#zotero-glass-toolbarbutton,
+.zotero-glass-toolbarbutton {
   -moz-appearance: none !important;
   list-style-image: url("chrome://zotero-glass/content/zotero-glass.svg") !important;
   min-width: 28px !important;
@@ -671,15 +794,18 @@ body.enable-horizontal-split-view,
   background-color: rgba(255, 255, 255, 0.07) !important;
 }
 
-#zotero-glass-toolbarbutton .toolbarbutton-icon {
+#zotero-glass-toolbarbutton .toolbarbutton-icon,
+.zotero-glass-toolbarbutton .toolbarbutton-icon {
   width: 17px !important;
   height: 17px !important;
 }
 
-#zotero-glass-toolbarbutton .toolbarbutton-text {
+#zotero-glass-toolbarbutton .toolbarbutton-text,
+.zotero-glass-toolbarbutton .toolbarbutton-text {
   display: none !important;
 }
 
-#zotero-glass-toolbarbutton:hover {
+#zotero-glass-toolbarbutton:hover,
+.zotero-glass-toolbarbutton:hover {
   background-color: rgba(255, 255, 255, 0.13) !important;
 }

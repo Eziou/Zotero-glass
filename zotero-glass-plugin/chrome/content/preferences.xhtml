@@ -23,7 +23,7 @@
           <html:div class="setting-copy">
             <html:label for="backgroundTransparency">背景透明度</html:label>
           </html:div>
-          <html:input id="backgroundTransparency" type="range" min="0.35" max="0.92" step="0.01" />
+          <html:input id="backgroundTransparency" type="range" min="0.05" max="0.95" step="0.01" />
           <html:span class="value" id="backgroundTransparency-value"></html:span>
         </html:div>
 
@@ -100,7 +100,7 @@
             <html:div class="setting-copy">
               <html:label for="sidebarBackgroundTransparency">侧栏透明度</html:label>
             </html:div>
-            <html:input id="sidebarBackgroundTransparency" type="range" min="0.35" max="0.92" step="0.01" />
+            <html:input id="sidebarBackgroundTransparency" type="range" min="0.05" max="0.95" step="0.01" />
             <html:span class="value" id="sidebarBackgroundTransparency-value"></html:span>
           </html:div>
 
@@ -120,6 +120,63 @@
             <html:span class="value" id="sidebarBackgroundColor-value"></html:span>
           </html:div>
         </html:section>
+      </html:div>
+    </html:section>
+
+    <html:section class="card">
+      <html:div class="card-heading">
+        <html:h2>PDF 阅读器</html:h2>
+        <html:p>自由调节阅读器背景和顶部工具栏的透明度与深浅。</html:p>
+      </html:div>
+      <html:div class="settings-list">
+        <html:div class="setting-row">
+          <html:div class="setting-copy">
+            <html:label for="readerBackgroundTransparency">阅读器背景透明度</html:label>
+            <html:span class="setting-note">数值越低背景越深、文字更清晰</html:span>
+          </html:div>
+          <html:input id="readerBackgroundTransparency" type="range" min="0.05" max="0.95" step="0.01" />
+          <html:span class="value" id="readerBackgroundTransparency-value"></html:span>
+        </html:div>
+
+        <html:div class="setting-row">
+          <html:div class="setting-copy">
+            <html:label for="readerUnifyTitleBar">菜单栏与工具栏统一</html:label>
+            <html:span class="setting-note">关闭后可分别调节，呈现类似首页的分层效果</html:span>
+          </html:div>
+          <html:label class="switch-control" aria-label="菜单栏与工具栏统一">
+            <html:input id="readerUnifyTitleBar" class="switch" type="checkbox" />
+            <html:span class="switch-track"></html:span>
+          </html:label>
+          <html:span class="value" id="readerUnifyTitleBar-value"></html:span>
+        </html:div>
+
+        <html:section class="reader-titlebar-controls" id="readerTitleBarControls">
+          <html:div class="setting-row">
+            <html:div class="setting-copy">
+              <html:label for="readerTitleBarTransparency">顶部菜单栏透明度</html:label>
+              <html:span class="setting-note">单独调节阅读器顶部标签栏深浅</html:span>
+            </html:div>
+            <html:input id="readerTitleBarTransparency" type="range" min="0.05" max="1" step="0.01" />
+            <html:span class="value" id="readerTitleBarTransparency-value"></html:span>
+          </html:div>
+        </html:section>
+
+        <html:div class="setting-row">
+          <html:div class="setting-copy">
+            <html:label for="readerToolbarTransparency">工具栏透明度</html:label>
+            <html:span class="setting-note">统一模式同步作用于菜单栏；100% 时与背景融合</html:span>
+          </html:div>
+          <html:input id="readerToolbarTransparency" type="range" min="0.05" max="1" step="0.01" />
+          <html:span class="value" id="readerToolbarTransparency-value"></html:span>
+        </html:div>
+
+        <html:div class="setting-row">
+          <html:div class="setting-copy">
+            <html:label for="readerBackgroundColor">阅读器背景颜色</html:label>
+          </html:div>
+          <html:input id="readerBackgroundColor" type="color" />
+          <html:span class="value" id="readerBackgroundColor-value"></html:span>
+        </html:div>
       </html:div>
     </html:section>
   </html:div>

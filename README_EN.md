@@ -4,7 +4,7 @@
 
 # Zotero Glass
 
-#This fork is based on [Avi7ii/Zotero-glass](https://github.com/Avi7ii/Zotero-glass) and adds Zotero 10.0.x compatibility. Original author credit and add-on ID are retained; the homepage and update feed point to Eziou’s repository.
+#This fork is based on [Avi7ii/Zotero-glass](https://github.com/Avi7ii/Zotero-glass) and adds Zotero 10.0.x / 11.0.x compatibility. Original author credit and add-on ID are retained; the homepage and update feed point to Eziou’s repository.
 
 ## Native glass materials for Zotero on macOS
 ### Let Zotero feel at home on the Mac
@@ -21,7 +21,7 @@
 [![License](https://img.shields.io/github/license/Eziou/Zotero-glass?style=for-the-badge&color=f2c94c)](LICENSE)
 
 [![macOS](https://img.shields.io/badge/macOS-native_glass-111111?style=flat-square&logo=apple)](https://www.apple.com/macos/)
-[![Zotero](https://img.shields.io/badge/Zotero-9.x%20%2F%2010.x-CC2936?style=flat-square)](https://www.zotero.org/)
+[![Zotero](https://img.shields.io/badge/Zotero-9.x%20%2F%2010.x%20%2F%2011.x-CC2936?style=flat-square)](https://www.zotero.org/)
 [![Theme](https://img.shields.io/badge/Theme-Dark_only-222222?style=flat-square)](#important)
 [![Stars](https://img.shields.io/github/stars/Eziou/Zotero-glass?style=flat-square&color=ffb000)](https://github.com/Eziou/Zotero-glass/stargazers)
 ![Views](https://komarev.com/ghpvc/?username=Avi7ii&repo=Zotero-glass&label=Views&color=7c5cff&style=flat-square)
@@ -116,7 +116,7 @@ The native view performs window-level background sampling and blur. Scoped plugi
 | Item | Requirement |
 | :--- | :--- |
 | Operating system | macOS |
-| Zotero | 9.x / 10.0.x |
+| Zotero | 9.x / 10.0.x / 11.0.x |
 | Theme | Dark only; enabled automatically while the plugin is active |
 | Processor | Apple Silicon or Intel Mac |
 | Helper process | None |
